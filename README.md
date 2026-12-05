@@ -18,7 +18,7 @@ The plugin uses `mise` directly. Settings are written to `~/.config/mise/config.
 
 ## Requirements
 
-- Omarchy 4.x with Omarchy Shell (Quickshell).
+- Omarchy 4.x with Omarchy Shell (Quickshell). Checked against Omarchy 4.6.
 - [mise](https://mise.jdx.dev), which Omarchy ships. No other dependency.
 
 ## Install
@@ -47,7 +47,7 @@ Removing the plugin leaves your mise tools and `~/.config/mise/config.toml` as t
 - Expanded rows list each other installed version with the projects that request it; hover the project names for full paths. Hover a version for `Use globally` and, on unused versions, `Delete`. `Clean up (N)` in the header deletes every unused version.
 - `Uninstall` removes the tool from global mise configuration and deletes versions no project uses; `Delete` removes one installed version. Both ask for confirmation.
 
-Omarchy declares its default tools (coding agents, `gh`, `node`, `uv`, …) in `/etc/mise/conf.d`. They install on first run, so the list shows them only when you search for them, and only installed ones count as updates. Uninstall is hidden for them; Omarchy's opt-out is `omarchy-mise-default-tools disable`. If your global config overrides one of them, `Use Omarchy default` removes your entry. Unpinning one does the same, so it goes back to updating automatically.
+Omarchy 4.5 and earlier declare default tools (coding agents, `gh`, `node`, `uv`, …) in `/etc/mise/conf.d`; Omarchy 4.6 declares none and ships them as packages, so this paragraph applies only to older releases. Those defaults install on first run, so the list shows them only when you search for them, and only installed ones count as updates. Uninstall is hidden for them; Omarchy's opt-out is `omarchy-mise-default-tools disable`. If your global config overrides one of them, `Use Omarchy default` removes your entry. Unpinning one does the same, so it goes back to updating automatically.
 
 The version labelled active is the one selected in global mise configuration. Project-local configurations may select another version when you enter their directories.
 

@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "Model.js" as Model
 
@@ -65,7 +66,7 @@ Panel {
   readonly property var addRows: Model.addRows(filterText, suggestions, Object.assign({}, installed, globals))
   readonly property var updateRows: Model.rows(installed, globals, updates, prunable, "", systemTools, sources).filter(function(item) { return item.latest !== "" })
   readonly property int updateCount: updateRows.length
-  readonly property color foreground: bar ? bar.foreground : Color.foreground
+  readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
   readonly property color dim: Qt.darker(foreground, 1.45)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
 
@@ -419,7 +420,7 @@ Panel {
             visible: root.errorMessage !== "" || (root.busy && (!actionProc.running || root.upgradingTools.length === 0)) || (!root.busy && root.actionMessage !== "")
             text: root.errorMessage || (root.busy ? (actionProc.running ? root.actionMessage : "Checking mise tools…") : root.actionMessage)
             textFormat: Text.PlainText
-            color: root.errorMessage ? (root.bar ? root.bar.urgent : Color.urgent) : root.dim
+            color: root.errorMessage ? (root.bar ? root.bar.urgent : Commons.Color.urgent) : root.dim
             font.family: root.fontFamily
             font.pixelSize: Style.font.bodySmall
             wrapMode: Text.WordWrap
@@ -559,7 +560,7 @@ Panel {
                       visible: toolRow.tool.latest !== ""
                       text: "→ " + toolRow.tool.latest
                       textFormat: Text.PlainText
-                      color: Color.accent
+                      color: Commons.Color.accent
                       font.family: root.fontFamily
                       font.pixelSize: Style.font.bodySmall
                     }
@@ -575,7 +576,7 @@ Panel {
                       visible: toolRow.tool.pinned
                       text: "Pinned"
                       textFormat: Text.PlainText
-                      color: Color.accent
+                      color: Commons.Color.accent
                       font.family: root.fontFamily
                       font.pixelSize: Style.font.caption
                       font.bold: true
@@ -631,7 +632,7 @@ Panel {
                           width: parent.width * (inlineProgress.progress ? inlineProgress.progress.percent || 0 : 0) / 100
                           height: parent.height
                           radius: height / 2
-                          color: Color.accent
+                          color: Commons.Color.accent
                         }
                         Rectangle {
                           id: progressPulse
@@ -639,7 +640,7 @@ Panel {
                           width: parent.width * 0.35
                           height: parent.height
                           radius: height / 2
-                          color: Color.accent
+                          color: Commons.Color.accent
                           NumberAnimation on x {
                             from: 0
                             to: progressTrack.width - progressPulse.width
