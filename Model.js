@@ -16,8 +16,37 @@ function systemTools(configs) {
   return result
 }
 
-function rows(installed, globals, updates, prunable, filter, system) {
+// Directories of the project configs that request this version, from
+// `mise ls --all-sources`. Global and system configs are the header row.
+function projectsFor(records, version) {
+  var record = (Array.isArray(records) ? records : []).find(function(item) { return String(item.version) === version })
+  var dirs = []
+  ;((record && record.sources) || []).forEach(function(source) {
+    var path = String(source.path || "")
+    if (!path || path.indexOf("/etc/") === 0 || path.indexOf("/.config/mise/") !== -1) return
+    var dir = path.slice(0, path.lastIndexOf("/")) || "/"
+    if (dirs.indexOf(dir) === -1) dirs.push(dir)
+  })
+  // Shortest path suffix that no other listed project ends with.
+  return dirs.map(function(dir) {
+    var parts = dir.split("/").filter(Boolean)
+    for (var n = 1; n < parts.length; n++) {
+      var label = parts.slice(-n).join("/")
+      if (dirs.every(function(other) { return other === dir || ("/" + other).slice(-label.length - 1) !== "/" + label }))
+        return { label: label, path: dir }
+    }
+    return { label: dir, path: dir }
+  })
+}
+
+function projectSummary(projects, max) {
+  var shown = projects.slice(0, max || 2).map(function(item) { return item.label }).join(", ")
+  return projects.length > (max || 2) ? shown + " +" + (projects.length - (max || 2)) + " more" : shown
+}
+
+function rows(installed, globals, updates, prunable, filter, system, sources) {
   system = system || {}
+  sources = sources || {}
   var names = {}
   for (var name in installed) names[name] = true
   for (var globalName in globals) names[globalName] = true
@@ -39,9 +68,14 @@ function rows(installed, globals, updates, prunable, filter, system) {
       versions.push({
         version: version,
         active: !!active && version === String(active.version),
-        prunable: prunableRecords.some(function(candidate) { return String(candidate.version) === version })
+        prunable: prunableRecords.some(function(candidate) { return String(candidate.version) === version }),
+        projects: projectsFor(sources[tool], version)
       })
     }
+    // Versions projects use first, unused ones last; newest first within each.
+    versions = versions.filter(function(item) { return item.projects.length })
+      .concat(versions.filter(function(item) { return !item.projects.length && !item.prunable }))
+      .concat(versions.filter(function(item) { return !item.projects.length && item.prunable }))
 
     var requested = active ? String(active.requested_version || active.version || "") : ""
     var activeVersion = active && active.installed ? String(active.version) : ""
@@ -61,6 +95,8 @@ function rows(installed, globals, updates, prunable, filter, system) {
       fromSystem: fromSystem,
       systemDefault: !!system[tool],
       latest: updates[tool] && activeVersion ? String(updates[tool].latest || "") : "",
+      projects: projectsFor(sources[tool], displayVersion),
+      unusedCount: versions.filter(function(item) { return item.prunable && item.version !== displayVersion }).length,
       versions: versions.filter(function(item) { return item.version !== displayVersion })
     })
   }
@@ -124,6 +160,7 @@ if (typeof module !== "undefined") module.exports = {
   objectFromJson: objectFromJson,
   systemTools: systemTools,
   rows: rows,
+  projectSummary: projectSummary,
   searchResults: searchResults,
   validToolSpec: validToolSpec,
   upgradeProgressLine: upgradeProgressLine,

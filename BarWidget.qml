@@ -21,6 +21,7 @@ Panel {
   property var globals: ({})
   property var systemTools: ({})
   property var prunable: ({})
+  property var sources: ({})
   property var updates: ({})
   property var miseSettings: ({})
   property var suggestions: []
@@ -57,12 +58,12 @@ Panel {
     { value: "", label: "Off" }, { value: "1d", label: "1d" }, { value: "3d", label: "3d" },
     { value: "7d", label: "7d" }, { value: "14d", label: "14d" }
   ]
-  readonly property var toolRows: Model.rows(installed, globals, updates, prunable, filterText, systemTools)
+  readonly property var toolRows: Model.rows(installed, globals, updates, prunable, filterText, systemTools, sources)
   readonly property int prunableCount: Object.keys(prunable).reduce(function(count, name) {
     return count + (Array.isArray(prunable[name]) ? prunable[name].length : 0)
   }, 0)
   readonly property var addRows: Model.addRows(filterText, suggestions, Object.assign({}, installed, globals))
-  readonly property var updateRows: Model.rows(installed, globals, updates, prunable, "", systemTools).filter(function(item) { return item.latest !== "" })
+  readonly property var updateRows: Model.rows(installed, globals, updates, prunable, "", systemTools, sources).filter(function(item) { return item.latest !== "" })
   readonly property int updateCount: updateRows.length
   readonly property color foreground: bar ? bar.foreground : Color.foreground
   readonly property color dim: Qt.darker(foreground, 1.45)
@@ -126,6 +127,9 @@ Panel {
           Qt.callLater(function() { root.startQuery("prunable", ["ls", "--prunable", "--json"]) })
         } else if (stage === "prunable") {
           prunable = data
+          Qt.callLater(function() { root.startQuery("sources", ["ls", "--all-sources", "--json"]) })
+        } else if (stage === "sources") {
+          sources = data
           Qt.callLater(function() { root.startQuery("outdated", ["outdated", "--json"]) })
         } else if (stage === "outdated") {
           updates = data
@@ -381,6 +385,16 @@ Panel {
             }
 
             Button {
+              visible: root.prunableCount > 0
+              text: "Clean up (" + root.prunableCount + ")"
+              tooltipText: "Delete installed versions no project uses"
+              focusable: true
+              enabled: !root.busy
+              onClicked: root.confirmAction(["prune"], "Removing unused versions",
+                "Delete " + root.prunableCount + " installed versions that no mise config uses? Versions used by your projects are kept.")
+            }
+
+            Button {
               iconText: "󰑐"
               tooltipText: "Refresh"
               focusable: true
@@ -459,27 +473,6 @@ Panel {
                 fontSize: Style.font.bodySmall
                 enabled: !root.busy
                 onChanged: function(value) { root.setMiseSetting("minimum_release_age", value || null) }
-              }
-            }
-
-            RowLayout {
-              visible: root.prunableCount > 0
-              width: parent.width
-              spacing: Style.space(6)
-              Text {
-                text: root.prunableCount + " unused versions installed"
-                textFormat: Text.PlainText
-                color: root.foreground
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.bodySmall
-                Layout.fillWidth: true
-              }
-              Button {
-                text: "Clean up"
-                focusable: true
-                enabled: !root.busy
-                onClicked: root.confirmAction(["prune"], "Removing unused versions",
-                  "Delete " + root.prunableCount + " installed versions that no mise config uses? Versions used by your projects are kept.")
               }
             }
           }
@@ -571,6 +564,14 @@ Panel {
                       font.pixelSize: Style.font.bodySmall
                     }
                     Text {
+                      visible: toolRow.tool.unusedCount > 0
+                      text: toolRow.tool.unusedCount + " unused"
+                      textFormat: Text.PlainText
+                      color: root.dim
+                      font.family: root.fontFamily
+                      font.pixelSize: Style.font.caption
+                    }
+                    Text {
                       visible: toolRow.tool.pinned
                       text: "Pinned"
                       textFormat: Text.PlainText
@@ -658,6 +659,17 @@ Panel {
                     }
                   }
 
+                  Text {
+                    visible: toolRow.tool.projects.length > 0
+                    width: parent.width
+                    text: "Also used by " + Model.projectSummary(toolRow.tool.projects, 3)
+                    textFormat: Text.PlainText
+                    color: root.dim
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.bodySmall
+                    elide: Text.ElideRight
+                  }
+
                   Column {
                     visible: root.expandedTool === toolRow.tool.name
                     width: parent.width
@@ -720,37 +732,73 @@ Panel {
 
                     Repeater {
                       model: toolRow.tool.versions
-                      RowLayout {
+                      Column {
                         id: versionRow
                         required property var modelData
+                        required property int index
                         readonly property var version: modelData
+                        readonly property string spec: toolRow.tool.name + "@" + version.version
+                        readonly property bool showActions: versionHover.hovered || useButton.activeFocus || deleteButton.activeFocus
                         width: toolRow.width
-                        spacing: Style.space(5)
-                        Text {
-                          text: versionRow.version.version
-                          textFormat: Text.PlainText
-                          color: root.dim
-                          font.family: root.fontFamily
-                          font.pixelSize: Style.font.bodySmall
-                          Layout.fillWidth: true
+                        spacing: Style.space(3)
+
+                        PanelSectionHeader {
+                          visible: versionRow.version.prunable && !versionRow.version.projects.length
+                            && (versionRow.index === 0 || toolRow.tool.versions[versionRow.index - 1].projects.length > 0 || !toolRow.tool.versions[versionRow.index - 1].prunable)
+                          text: "UNUSED"
+                          foreground: root.foreground
                         }
-                        Button {
-                          text: "Select"
-                          tooltipText: "Select this version globally"
-                          focusable: true
-                          enabled: !root.busy
-                          onClicked: root.runAction(["use", "--global", toolRow.tool.name + "@" + versionRow.version.version], "Selecting " + toolRow.tool.name + "@" + versionRow.version.version)
-                        }
-                        Button {
-                          visible: versionRow.version.prunable
-                          text: "Delete"
-                          tooltipText: "Delete this unused installed version"
-                          focusable: true
-                          enabled: !root.busy
-                          onClicked: root.confirmAction(
-                            ["uninstall", toolRow.tool.name + "@" + versionRow.version.version],
-                            "Deleting " + toolRow.tool.name + "@" + versionRow.version.version,
-                            "Delete the installed " + toolRow.tool.name + "@" + versionRow.version.version + " files? mise currently reports this version as unused.")
+
+                        RowLayout {
+                          width: parent.width
+                          spacing: Style.space(5)
+                          HoverHandler { id: versionHover }
+                          Text {
+                            text: versionRow.version.version
+                            textFormat: Text.PlainText
+                            color: versionRow.version.projects.length ? root.foreground : root.dim
+                            font.family: root.fontFamily
+                            font.pixelSize: Style.font.bodySmall
+                          }
+                          Text {
+                            text: Model.projectSummary(versionRow.version.projects)
+                            textFormat: Text.PlainText
+                            color: root.dim
+                            font.family: root.fontFamily
+                            font.pixelSize: Style.font.bodySmall
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                            HoverHandler { id: projectsHover }
+                            PanelToolTip {
+                              visible: projectsHover.hovered && versionRow.version.projects.length > 0
+                              text: "Used by:\n" + versionRow.version.projects.map(function(item) {
+                                return item.path.indexOf(root.home + "/") === 0 ? "~" + item.path.slice(root.home.length) : item.path
+                              }).join("\n")
+                            }
+                          }
+                          // Revealed on hover; stays focusable so Tab still reaches it.
+                          Button {
+                            id: useButton
+                            opacity: versionRow.showActions ? 1 : 0
+                            text: "Use globally"
+                            tooltipText: "Select this version in your global config"
+                            focusable: true
+                            enabled: !root.busy
+                            onClicked: root.runAction(["use", "--global", versionRow.spec], "Selecting " + versionRow.spec)
+                          }
+                          Button {
+                            id: deleteButton
+                            visible: versionRow.version.prunable
+                            opacity: versionRow.showActions ? 1 : 0
+                            text: "Delete"
+                            tooltipText: "Delete this unused installed version"
+                            focusable: true
+                            enabled: !root.busy
+                            onClicked: root.confirmAction(
+                              ["uninstall", versionRow.spec],
+                              "Deleting " + versionRow.spec,
+                              "Delete the installed " + versionRow.spec + " files? No project uses this version.")
+                          }
                         }
                       }
                     }

@@ -54,4 +54,21 @@ assert.equal(searched.systemDefault, true)
 assert.equal(model.errorText("mise \x1b[32m✓\x1b[0m uv  4ms\r\nmise ERROR Failed to install vercel\n  caused by: trust downgrade"),
   "Failed to install vercel\n  caused by: trust downgrade")
 assert.equal(model.errorText(" plain failure \n"), "plain failure")
+// Project usage from `mise ls --all-sources`: grouped per version, unused last.
+const allSources = { pnpm: [
+  { version: "10.33.4", sources: [{ path: "/h/Projects/Marketing OS/package.json" }] },
+  { version: "10.34.5", sources: [{ path: "/h/c/a/sites/v1/site/package.json" }, { path: "/h/c/b/sites/v1/site/package.json" },
+    { path: "/h/Projects/Dawa/package.json" }, { path: "/h/Projects/Dawa/.node-version" }] },
+  { version: "12.26.0", sources: [{ path: "/h/.config/mise/config.toml" }] }] }
+const pnpm = model.rows(
+  { pnpm: ["10.0.0", "10.33.4", "10.34.5", "11.0.0", "12.26.0"].map(version => ({ version, installed: true })) },
+  { pnpm: [{ version: "12.26.0", requested_version: "latest", installed: true, active: true }] },
+  {}, { pnpm: [{ version: "10.0.0" }] }, "", {}, allSources)[0]
+assert.deepEqual(pnpm.versions.map(v => v.version), ["10.34.5", "10.33.4", "11.0.0", "10.0.0"])
+assert.deepEqual(pnpm.versions[0].projects.map(p => p.label), ["a/sites/v1/site", "b/sites/v1/site", "Dawa"])
+assert.equal(pnpm.versions[0].projects[2].path, "/h/Projects/Dawa")
+assert.deepEqual(pnpm.projects, [])
+assert.equal(pnpm.unusedCount, 1)
+assert.equal(model.projectSummary(pnpm.versions[0].projects), "a/sites/v1/site, b/sites/v1/site +1 more")
+assert.equal(model.projectSummary(pnpm.versions[1].projects), "Marketing OS")
 console.log("Model checks passed")

@@ -7,7 +7,7 @@ A Quickshell bar widget for Omarchy 4.x that shows mise tool updates and manages
 ## Features
 
 - Bar update count, checked every 30 minutes and on demand.
-- Global tool inventory, active versions, and older installed versions.
+- Global tool inventory, active versions, and older installed versions with the projects that use them (`mise ls --all-sources`). Versions no project uses are grouped as Unused.
 - Update one tool or all outdated global tools.
 - Edit mise upgrade settings: auto-prune and its wait (`upgrade.auto_prune`, `upgrade.prune_after`) and a release cooldown (`minimum_release_age`).
 - Per tool: pin the installed version or go back to `latest`, and skip the release cooldown (`minimum_release_age_excludes`).
@@ -44,6 +44,7 @@ Removing the plugin leaves your mise tools and `~/.config/mise/config.toml` as t
 - The popup is one list of global tools. Rows with an update show `current → latest` and an Update button; `Update all` sits in the header.
 - The search field filters your tools and shows matching registry tools as rows with Install. Enter `tool@version` to install a specific release.
 - The gear button shows the settings: auto-prune and release cooldown. Expand a tool row to pin it or let it skip the cooldown.
+- Expanded rows list each other installed version with the projects that request it; hover the project names for full paths. Hover a version for `Use globally` and, on unused versions, `Delete`. `Clean up (N)` in the header deletes every unused version.
 - `Uninstall` removes the tool from global mise configuration and deletes versions no project uses; `Delete` removes one installed version. Both ask for confirmation.
 
 Omarchy declares its default tools (coding agents, `gh`, `node`, `uv`, …) in `/etc/mise/conf.d`. They install on first run, so the list shows them only when you search for them, and only installed ones count as updates. Uninstall is hidden for them; Omarchy's opt-out is `omarchy-mise-default-tools disable`. If your global config overrides one of them, `Use Omarchy default` removes your entry. Unpinning one does the same, so it goes back to updating automatically.
